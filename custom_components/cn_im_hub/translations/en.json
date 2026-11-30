@@ -251,8 +251,10 @@
       "step": {
         "reconfigure": {
           "title": "WeChat Settings",
+          "description": "Auto: fast queries only for the HA default agent. Agent first: always use the selected agent. Local fast first: explicitly bypasses selected agent behavior and access restrictions; use with caution.",
           "data": {
-            "wechat_show_live_progress": "Show Thinking And Tool Progress"
+            "wechat_show_live_progress": "Show Thinking And Tool Progress",
+            "wechat_routing_policy": "Message routing policy"
           }
         },
         "auth_wait": {
@@ -322,6 +324,15 @@
         "cannot_connect": "Failed to validate YAML config."
       },
       "entry_type": "Custom Channel"
+    }
+  },
+  "selector": {
+    "wechat_routing_policy": {
+      "options": {
+        "auto": "Auto (recommended)",
+        "agent": "Agent first",
+        "fast": "Local fast first (may bypass agent restrictions)"
+      }
     }
   }
 }

@@ -251,8 +251,10 @@
       "step": {
         "reconfigure": {
           "title": "微信设置",
+          "description": "自动：仅 HA 默认 Agent 启用快速查询。Agent 优先：全部交给所选 Agent。本地快速查询优先：明确允许绕过所选 Agent 的业务和访问限制，谨慎启用。",
           "data": {
-            "wechat_show_live_progress": "显示思考与工具进度"
+            "wechat_show_live_progress": "显示思考与工具进度",
+            "wechat_routing_policy": "消息路由策略"
           }
         },
         "auth_wait": {
@@ -322,6 +324,15 @@
         "cannot_connect": "配置验证失败。"
       },
       "entry_type": "自定义通道"
+    }
+  },
+  "selector": {
+    "wechat_routing_policy": {
+      "options": {
+        "auto": "自动（推荐）",
+        "agent": "Agent 优先",
+        "fast": "本地快速查询优先（可能绕过 Agent 限制）"
+      }
     }
   }
 }

@@ -9,3 +9,10 @@
 - DEBUG route/count/timing logs do not include message bodies, context tokens or account IDs. Other pre-existing integration/provider logs may still contain identifying data.
 - Config entries, storage key/version, notification services and provider protocols unchanged. Old versions can read queued/running fields; rollback to a release predating pending storage can lose queued messages. Roll back only while idle.
 - HA recognition internals reviewed for Core 2026.11.3; compatibility outside that runtime is not certified. No allowlist, role system or Claw integration.
+
+## WeChat routing policy
+
+- Existing accounts default to `auto`: only an explicitly configured `conversation.home_assistant` may use the independent fast lane. Custom or missing agent IDs use the ordinary lane; invalid policies fail closed.
+- `agent`: always use the configured conversation agent. `fast`: explicit administrator opt-in to bypass the configured agent for strictly matched speech-only YAML scripts, including its access and context rules. Enable only in a trusted environment after reviewing those restrictions.
+- Configure the policy in the WeChat channel settings; changes reload the integration. No login migration is required. Previously persisted read-only requests that are no longer eligible receive a resend notice; they are not forwarded to an action-capable agent. New messages are not coalesced under blocked policy. Quoted, voice and mixed messages cannot use the fast lane.
+- Ordinary per-sender ordering, protocol deduplication, storage verification and no-replay behavior are unchanged. With a custom agent in auto mode, same-sender queries may wait behind a slow turn.

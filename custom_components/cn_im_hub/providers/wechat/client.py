@@ -34,6 +34,9 @@ from ...const import (
 )
 from ...core.known_targets import async_get_tracker
 from ...core.fast_query import FastQuery, recognize_fast_query, execute_fast_query
+from ...core.wechat_route_policy import (
+    CONF_WECHAT_ROUTING_POLICY, allow_fast_query, normalize_routing_policy,
+)
 from ...models import ProviderRuntime
 from ...media.rich_media import (
     FileSegment,
@@ -212,6 +215,7 @@ class WeixinClient:
         conversation_agent_id: str,
         subentry_id: str,
         show_live_progress: bool,
+        routing_policy: str = "auto",
     ) -> None:
         self._hass = hass
         self._account_id = account_id
@@ -219,6 +223,7 @@ class WeixinClient:
         self._base_url = base_url
         self._user_id = user_id
         self._conversation_agent_id = conversation_agent_id
+        self._routing_policy = normalize_routing_policy(routing_policy)
         self._subentry_id = subentry_id
         self._task: asyncio.Task[None] | None = None
         self._stopping = False
@@ -869,7 +874,12 @@ class WeixinClient:
         text = text_item.get("text")
         return (sender, text.strip()) if isinstance(text, str) and text.strip() else None
 
+    def _fast_allowed(self) -> bool:
+        return allow_fast_query(self._conversation_agent_id, self._routing_policy)
+
     def _open_query_keys(self) -> set[tuple[str, str]]:
+        if not self._fast_allowed():
+            return set()
         keys = set()
         for entry in self._pending:
             if entry.get("read_only") is True and not entry.get("coalesce_closed"):
@@ -882,6 +892,8 @@ class WeixinClient:
         self, batch: list[dict[str, Any]], arrived_open: set[tuple[str, str]]
     ) -> set[tuple[str, str]]:
         """Classify each new exact text once per batch, without executing it."""
+        if not self._fast_allowed():
+            return set()
         eligible = set()
         checked = set(arrived_open)
         for message in batch:
@@ -903,11 +915,12 @@ class WeixinClient:
         arrived_open: set[tuple[str, str]] | None = None,
     ) -> None:
         self._prune_seen()
-        eligible = eligible or set()
+        fast_allowed = self._fast_allowed()
+        eligible = (eligible or set()) if fast_allowed else set()
         # Capture arrival before recognition / storage waits. A reply that
         # finishes during those waits must not turn an earlier duplicate into
         # a new request. Conversely, a reply already sent is never a cache.
-        open_queries = set(arrived_open or ())
+        open_queries = set(arrived_open or ()) if fast_allowed else set()
         pending_keys = {self._message_key(entry["msg"]) for entry in self._pending}
         for message in batch:
             key = self._message_key(message)
@@ -1046,13 +1059,13 @@ class WeixinClient:
 
     async def _try_recognize(self, message: dict[str, Any]) -> FastQuery | None:
         try:
-            if extract_inbound_media(message):
+            if not self._fast_allowed():
                 return None
-            text = extract_text_body(message)
-            if not text:
+            key = self._query_text_key(message)
+            if key is None or extract_inbound_media(message):
                 return None
             return await asyncio.wait_for(
-                recognize_fast_query(self._hass, text), timeout=_QUERY_TIMEOUT
+                recognize_fast_query(self._hass, key[1]), timeout=_QUERY_TIMEOUT
             )
         except Exception:
             _LOGGER.debug("Weixin fast recognition unavailable", exc_info=True)
@@ -1072,7 +1085,10 @@ class WeixinClient:
                     ), timeout=_FAST_SEND_TIMEOUT,
                 )
             try:
-                if query is None:
+                if not self._fast_allowed() or self._query_text_key(entry["msg"]) is None:
+                    # A coalesced request must not be promoted to an action-capable agent.
+                    reply = "本地查询路由配置已变更，请重新发送。"
+                elif query is None:
                     # A persisted read-only request may outlive an intent
                     # reload. Never fall back to a tool-enabled agent here.
                     reply = "本地查询配置已变更，请重新发送。"
@@ -1129,9 +1145,11 @@ class WeixinClient:
                         # even when idle; an arbitrary configured agent can act.
                         if len(self._fast_tasks) >= _MAX_FAST_TASKS:
                             continue
-                        query = await self._try_recognize(message)
+                        allowed = self._fast_allowed() and self._query_text_key(message) is not None
+                        query = await self._try_recognize(message) if allowed else None
                         if await self._mark_running(entry):
-                            _LOGGER.debug("Weixin dispatch route=local_fast pending=%d", len(self._pending))
+                            _LOGGER.debug("Weixin dispatch route=%s pending=%d",
+                                          "local_fast" if allowed else "local_fast_rejected", len(self._pending))
                             task = asyncio.create_task(self._run_fast(sender, entry, query))
                             self._fast_tasks.add(task)
                             task.add_done_callback(self._fast_done)
@@ -1143,7 +1161,8 @@ class WeixinClient:
                             self._normal_tasks[sender] = asyncio.create_task(self._run_normal(sender, entry))
                         continue
                     # Only bypass an occupied lane when strict read-only recognition succeeds.
-                    if len(self._fast_tasks) >= _MAX_FAST_TASKS:
+                    if (not self._fast_allowed() or self._query_text_key(message) is None
+                            or len(self._fast_tasks) >= _MAX_FAST_TASKS):
                         blocked_senders.add(sender)
                         continue
                     query = await self._try_recognize(message)
@@ -1210,6 +1229,7 @@ async def async_setup_provider(
         conversation_agent_id=agent_id,
         subentry_id=subentry_id,
         show_live_progress=bool(config.get(_CONF_WECHAT_SHOW_LIVE_PROGRESS, False)),
+        routing_policy=normalize_routing_policy(config.get(CONF_WECHAT_ROUTING_POLICY)),
     )
     tracker = await async_get_tracker(hass, subentry_id)
     client._tracker = tracker
