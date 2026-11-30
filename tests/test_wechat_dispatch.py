@@ -165,8 +165,8 @@ class DispatchTest(unittest.IsolatedAsyncioTestCase):
         self.d._try_recognize = recognize
         messages = [msg(1, "slow"), msg(2, "normal2"), msg(3, "normal3")]
         # Bypass intake classification to exercise the dispatcher recognition race.
-        d._enqueue_batch(messages)
-        d._dispatch_event.set()
+        self.d._enqueue_batch(messages)
+        self.d._dispatch_event.set()
         await self.until(lambda: len(self.replies) == 3)
         self.assertEqual(self.started, ["slow", "normal2", "normal3"])
 
