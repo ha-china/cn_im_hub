@@ -1,0 +1,85 @@
+name: Check PyPI requirements
+
+# Dependabot cannot read the integration's manifest.json, so this workflow
+# proposes requirement bumps itself: same-major updates become pull requests,
+# cross-major (and 0.x cross-minor) updates are reported as an issue for
+# manual review. See .github/scripts/check_requirements.py.
+
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: requirements-check
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: "actions/checkout@v5"
+
+      - name: Compare manifest requirements with PyPI
+        run: |
+          python3 -m pip install --disable-pip-version-check --quiet packaging
+          python3 .github/scripts/check_requirements.py --report | tee report.txt
+
+      - name: Open pull requests for safe updates
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          BASE_SHA="$(git rev-parse HEAD)"
+          while IFS='|' read -r kind name current latest; do
+            [ "$kind" = "SAFE" ] || continue
+            branch="chore/pypi-${name}"
+            if [ -n "$(gh pr list --head "$branch" --state open --json number --jq '.[0].number')" ]; then
+              echo "Pull request already open for ${name}, skipping"
+              continue
+            fi
+            git checkout -q "$BASE_SHA"
+            python3 .github/scripts/check_requirements.py --bump "$name"
+            git checkout -q -b "$branch"
+            git add custom_components/cn_im_hub/manifest.json
+            git commit -q -m "chore(deps): bump ${name} to ${latest}"
+            git push -q origin "$branch"
+            gh pr create \
+              --head "$branch" \
+              --title "chore(deps): bump ${name} to ${latest}" \
+              --body "PyPI latest stable: **${latest}**; manifest constraint: \`>=${current}\` → \`>=${latest}\`. Same-major update proposed by the requirements check workflow (hassfest/HACS validation runs on this PR).
+
+              同样主版本内的依赖更新，由 requirements check workflow 自动发起，可直接合并或按需验证。"
+          done < report.txt
+
+      - name: Report cross-major updates as an issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! grep -q '^REVIEW|' report.txt; then
+            echo "No cross-major updates"
+            exit 0
+          fi
+          {
+            echo "PyPI 上有跨主版本的依赖更新（可能包含不兼容变更），请人工确认后手动升级并测试："
+            echo
+            echo "Cross-major dependency updates are available on PyPI (potentially breaking). Please review, upgrade and test manually:"
+            echo
+            echo "| 依赖 / package | manifest 约束 / constraint | PyPI 最新 / latest |"
+            echo "|---|---|---|"
+            while IFS='|' read -r _ name current latest; do
+              echo "| \`${name}\` | \`>=${current}\` | \`${latest}\` |"
+            done < <(grep '^REVIEW|' report.txt)
+          } > issue.md
+          number="$(gh issue list --state open --search 'PyPI dependency updates need manual review in:title' --json number --jq '.[0].number')"
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --body-file issue.md
+          else
+            gh issue create --title "PyPI dependency updates need manual review" --body-file issue.md
+          fi
