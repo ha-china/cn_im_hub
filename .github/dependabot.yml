@@ -1,0 +1,10 @@
+# Dependabot can only check ecosystems it recognizes. The integration's
+# Python requirements live in custom_components/cn_im_hub/manifest.json,
+# which is not a supported manifest format — only the GitHub Actions used
+# by our workflows are checkable here.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
