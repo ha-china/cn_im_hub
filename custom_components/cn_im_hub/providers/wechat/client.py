@@ -34,9 +34,6 @@ from ...const import (
 )
 from ...core.known_targets import async_get_tracker
 from ...core.fast_query import FastQuery, recognize_fast_query, execute_fast_query
-from ...core.wechat_route_policy import (
-    CONF_WECHAT_ROUTING_POLICY, allow_fast_query, normalize_routing_policy,
-)
 from ...models import ProviderRuntime
 from ...media.rich_media import (
     FileSegment,
@@ -215,7 +212,6 @@ class WeixinClient:
         conversation_agent_id: str,
         subentry_id: str,
         show_live_progress: bool,
-        routing_policy: str = "auto",
     ) -> None:
         self._hass = hass
         self._account_id = account_id
@@ -223,7 +219,6 @@ class WeixinClient:
         self._base_url = base_url
         self._user_id = user_id
         self._conversation_agent_id = conversation_agent_id
-        self._routing_policy = normalize_routing_policy(routing_policy)
         self._subentry_id = subentry_id
         self._task: asyncio.Task[None] | None = None
         self._stopping = False
@@ -875,7 +870,9 @@ class WeixinClient:
         return (sender, text.strip()) if isinstance(text, str) and text.strip() else None
 
     def _fast_allowed(self) -> bool:
-        return allow_fast_query(self._conversation_agent_id, self._routing_policy)
+        # The configured Agent is authoritative. Only the explicit built-in
+        # HA Agent may use its own speech-only Intent Script fast lane.
+        return self._conversation_agent_id.strip() == "conversation.home_assistant"
 
     def _open_query_keys(self) -> set[tuple[str, str]]:
         if not self._fast_allowed():
@@ -1229,7 +1226,6 @@ async def async_setup_provider(
         conversation_agent_id=agent_id,
         subentry_id=subentry_id,
         show_live_progress=bool(config.get(_CONF_WECHAT_SHOW_LIVE_PROGRESS, False)),
-        routing_policy=normalize_routing_policy(config.get(CONF_WECHAT_ROUTING_POLICY)),
     )
     tracker = await async_get_tracker(hass, subentry_id)
     client._tracker = tracker

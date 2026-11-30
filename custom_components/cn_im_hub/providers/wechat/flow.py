@@ -8,10 +8,6 @@ from typing import Any
 import voluptuous as vol
 from homeassistant.config_entries import ConfigSubentryFlow, SubentryFlowResult
 from homeassistant.helpers.storage import Store
-from homeassistant.helpers import selector
-from ...core.wechat_route_policy import (
-    CONF_WECHAT_ROUTING_POLICY, ROUTING_POLICIES, normalize_routing_policy,
-)
 
 from ...const import CONF_WECHAT_ACCOUNT_ID, CONF_WECHAT_BASE_URL, CONF_WECHAT_TOKEN, CONF_WECHAT_USER_ID, PROVIDER_WECHAT, WECHAT_DEFAULT_BASE_URL
 from ...provider_flow import _load_channel_titles
@@ -113,7 +109,6 @@ class WeixinProviderSubentryFlow(ConfigSubentryFlow):
             new_data = {
                 **current_data,
                 _CONF_WECHAT_SHOW_LIVE_PROGRESS: user_input.get(_CONF_WECHAT_SHOW_LIVE_PROGRESS, False),
-                CONF_WECHAT_ROUTING_POLICY: normalize_routing_policy(user_input.get(CONF_WECHAT_ROUTING_POLICY, current_data.get(CONF_WECHAT_ROUTING_POLICY))),
             }
             entry = self._get_entry()
             result = self.async_update_and_abort(entry, subentry, data=new_data)
@@ -130,14 +125,6 @@ class WeixinProviderSubentryFlow(ConfigSubentryFlow):
                     _CONF_WECHAT_SHOW_LIVE_PROGRESS,
                     default=current_data.get(_CONF_WECHAT_SHOW_LIVE_PROGRESS, False),
                 ): bool,
-                vol.Required(
-                    CONF_WECHAT_ROUTING_POLICY,
-                    default=normalize_routing_policy(current_data.get(CONF_WECHAT_ROUTING_POLICY)),
-                ): selector.SelectSelector(selector.SelectSelectorConfig(
-                    options=list(ROUTING_POLICIES),
-                    mode=selector.SelectSelectorMode.DROPDOWN,
-                    translation_key="wechat_routing_policy",
-                )),
             }
         )
         return self.async_show_form(

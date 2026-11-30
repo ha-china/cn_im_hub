@@ -30,7 +30,6 @@ ns = dict(asyncio=asyncio, copy=copy, json=json, time=time, Any=Any, _LOGGER=log
           _DEDUP_TTL=86400, _MAX_SEEN=2048, _MAX_NORMAL_TASKS=2, _MAX_FAST_TASKS=2,
           _MESSAGE_TIMEOUT=180, _QUERY_TIMEOUT=5, _FAST_SEND_TIMEOUT=15,
           FastQuery=Any, PROVIDER_WECHAT="wechat")
-exec((SOURCE.parents[2] / "core/wechat_route_policy.py").read_text(encoding="utf-8"), ns)
 exec(compile(module, str(SOURCE), "exec"), ns)
 Dispatch = ns["Dispatch"]
 
@@ -81,7 +80,6 @@ class DispatchTest(unittest.IsolatedAsyncioTestCase):
         d._dispatch_task = None
         d._account_id = "test"
         d._conversation_agent_id = "conversation.home_assistant"
-        d._routing_policy = "auto"
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         d._store = Store(str(Path(self.tmp.name) / "state.json"))
@@ -418,7 +416,7 @@ class DispatchTest(unittest.IsolatedAsyncioTestCase):
 
 
 
-    async def test_custom_agent_auto_preserves_order_and_never_coalesces(self):
+    async def test_custom_agent_preserves_order_and_never_coalesces(self):
         d = self.d
         d._conversation_agent_id = "legacy-custom-agent-id"
         await self.enqueue(msg(1, "slow"), msg(2, "fastwater"), msg(3, "fastwater"))
@@ -430,18 +428,19 @@ class DispatchTest(unittest.IsolatedAsyncioTestCase):
         await self.until(lambda: len(self.replies) == 3)
         self.assertEqual(self.started, ["slow", "fastwater", "fastwater"])
 
-    async def test_agent_policy_disables_default_agent_fast(self):
-        self.d._routing_policy = "agent"
+    async def test_custom_entity_agent_ignores_obsolete_fast_opt_in(self):
+        d = self.d
+        d._conversation_agent_id = "conversation.custom"
+        d._routing_policy = "fast"  # obsolete setting cannot grant bypass
         await self.enqueue(msg(1, "fastwater"), msg(2, "fastwater"))
         await self.until(lambda: len(self.replies) == 2)
         self.assertEqual(self.started, ["fastwater", "fastwater"])
 
-    async def test_explicit_fast_opt_in_with_custom_agent(self):
-        self.d._conversation_agent_id = "conversation.custom"
-        self.d._routing_policy = "fast"
+    async def test_missing_agent_fails_closed_for_fast_lane(self):
+        self.d._conversation_agent_id = ""
         await self.enqueue(msg(1, "fastwater"))
         await self.until(lambda: self.replies == ["fastwater"])
-        self.assertEqual(self.started, [])
+        self.assertEqual(self.started, ["fastwater"])
 
     async def test_blocked_old_read_only_never_executes_or_coalesces(self):
         d = self.d
@@ -493,20 +492,16 @@ class DispatchTest(unittest.IsolatedAsyncioTestCase):
         d._conversation_agent_id = "conversation.custom"
         self.assertIsNone(await d._try_recognize(msg(2, "fastwater")))
         self.assertEqual(calls, [])
-        d._routing_policy = "fast"
+        d._conversation_agent_id = "conversation.home_assistant"
         self.assertEqual(await d._try_recognize(msg(3, " fastwater ")), "fastwater")
         self.assertEqual(calls, ["fastwater"])
 
     async def test_route_policy_matrix(self):
-        allow = ns["allow_fast_query"]
-        for agent in ("legacy-id", "conversation.custom", ""):
-            self.assertFalse(allow(agent, "auto"))
-            self.assertFalse(allow(agent, "agent"))
-            self.assertFalse(allow(agent, "invalid"))
-            self.assertTrue(allow(agent, "fast"))
-        self.assertTrue(allow("conversation.home_assistant", "auto"))
-        self.assertFalse(allow("conversation.home_assistant", "agent"))
-        self.assertFalse(allow("conversation.home_assistant", "invalid"))
+        for agent in ("legacy-id", "conversation.custom", "conversation.siliconflow_qwen3_8b", ""):
+            self.d._conversation_agent_id = agent
+            self.assertFalse(self.d._fast_allowed())
+        self.d._conversation_agent_id = "conversation.home_assistant"
+        self.assertTrue(self.d._fast_allowed())
 
 
 if __name__ == "__main__":
