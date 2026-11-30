@@ -22,7 +22,7 @@ original = next(node for node in tree.body if isinstance(node, ast.ClassDef) and
 names = {"start", "stop", "_message_key", "_prune_seen", "_remember_context", "_enqueue_batch",
          "_verify_disk", "_persist_locked", "_async_save_state", "_accept_batch",
          "_mark_running", "_finish_entry", "_run_normal", "_fast_done", "_dispatch_pending",
-         "_query_text_key", "_open_query_keys", "_classify_batch", "_run_fast"}
+         "_fast_allowed", "_try_recognize", "_query_text_key", "_open_query_keys", "_classify_batch", "_run_fast"}
 methods = [node for node in original.body if isinstance(node, ast.AsyncFunctionDef | ast.FunctionDef) and node.name in names]
 cls = ast.ClassDef(name="Dispatch", bases=[], keywords=[], body=methods, decorator_list=[])
 module = ast.fix_missing_locations(ast.Module(body=[cls], type_ignores=[]))
@@ -79,6 +79,7 @@ class DispatchTest(unittest.IsolatedAsyncioTestCase):
         d._task = None
         d._dispatch_task = None
         d._account_id = "test"
+        d._conversation_agent_id = "conversation.home_assistant"
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         d._store = Store(str(Path(self.tmp.name) / "state.json"))
@@ -161,9 +162,9 @@ class DispatchTest(unittest.IsolatedAsyncioTestCase):
             return None
         self.d._try_recognize = recognize
         messages = [msg(1, "slow"), msg(2, "normal2"), msg(3, "normal3")]
-        for message in messages:
-            message.pop("item_list")  # legacy/non-plain lane: exercise dispatcher race
-        await self.enqueue(*messages)
+        # Bypass intake classification to exercise the dispatcher recognition race.
+        self.d._enqueue_batch(messages)
+        self.d._dispatch_event.set()
         await self.until(lambda: len(self.replies) == 3)
         self.assertEqual(self.started, ["slow", "normal2", "normal3"])
 
@@ -412,6 +413,95 @@ class DispatchTest(unittest.IsolatedAsyncioTestCase):
         await self.until(lambda: self.replies == ["fastwater", "fastwater"] and not d._pending)
         self.assertEqual(self.started, [])
         self.assertIn("a:message_id:3", d._seen)
+
+
+
+    async def test_custom_agent_preserves_order_and_never_coalesces(self):
+        d = self.d
+        d._conversation_agent_id = "legacy-custom-agent-id"
+        await self.enqueue(msg(1, "slow"), msg(2, "fastwater"), msg(3, "fastwater"))
+        await self.until(lambda: self.started == ["slow"])
+        self.assertEqual(self.replies, [])
+        self.assertEqual(len(d._pending), 3)
+        self.assertFalse(any(e.get("read_only") for e in d._pending))
+        self.release.set()
+        await self.until(lambda: len(self.replies) == 3)
+        self.assertEqual(self.started, ["slow", "fastwater", "fastwater"])
+
+    async def test_custom_entity_agent_ignores_obsolete_fast_opt_in(self):
+        d = self.d
+        d._conversation_agent_id = "conversation.custom"
+        d._routing_policy = "fast"  # obsolete setting cannot grant bypass
+        await self.enqueue(msg(1, "fastwater"), msg(2, "fastwater"))
+        await self.until(lambda: len(self.replies) == 2)
+        self.assertEqual(self.started, ["fastwater", "fastwater"])
+
+    async def test_missing_agent_fails_closed_for_fast_lane(self):
+        self.d._conversation_agent_id = ""
+        await self.enqueue(msg(1, "fastwater"))
+        await self.until(lambda: self.replies == ["fastwater"])
+        self.assertEqual(self.started, ["fastwater"])
+
+    async def test_blocked_old_read_only_never_executes_or_coalesces(self):
+        d = self.d
+        await d.stop()
+        d._conversation_agent_id = "legacy-custom-agent-id"
+        d._store.data = {"pending": [{"state": "queued", "msg": msg(1, "fastwater"), "read_only": True}]}
+        d._tracker = None
+        d._token = d._base_url = "test"
+        d._run_fast = Dispatch._run_fast.__get__(d)
+        async def forbidden(*args):
+            self.fail("blocked intent must not execute")
+        async def send(hass, **kwargs):
+            self.replies.append(kwargs["text"])
+        ns["execute_fast_query"] = forbidden
+        ns["async_send_weixin_text"] = send
+        await d.start()
+        await self.until(lambda: len(self.replies) == 1 and not d._pending)
+        self.assertIn("路由配置已变更", self.replies[0])
+        self.assertEqual(self.started, [])
+        await self.enqueue(msg(2, "fastwater"))
+        await self.until(lambda: self.started == ["fastwater"])
+
+    async def test_non_plain_cannot_overtake_busy_lane(self):
+        quoted = msg(2, "fastwater")
+        quoted["item_list"][0]["ref_msg"] = {}
+        voice = msg(3, "fastwater")
+        voice["item_list"] = [{"type": 3, "voice_item": {"text": "fastwater"}}]
+        mixed = msg(4, "fastwater")
+        mixed["item_list"].append({"type": 2})
+        await self.enqueue(msg(1, "slow"), quoted, voice, mixed)
+        await self.until(lambda: self.started == ["slow"])
+        self.assertEqual(self.replies, [])
+        self.release.set()
+        await self.until(lambda: len(self.replies) == 4)
+        self.assertEqual(self.started, ["slow", "fastwater", "fastwater", "fastwater"])
+
+    async def test_actual_recognizer_rejects_non_plain_and_blocked_policy(self):
+        d = self.d
+        calls = []
+        async def recognize(hass, text):
+            calls.append(text)
+            return text
+        ns["recognize_fast_query"] = recognize
+        ns["extract_inbound_media"] = lambda message: None
+        d._try_recognize = Dispatch._try_recognize.__get__(d)
+        quoted = msg(1, "fastwater")
+        quoted["item_list"][0]["ref_msg"] = {}
+        self.assertIsNone(await d._try_recognize(quoted))
+        d._conversation_agent_id = "conversation.custom"
+        self.assertIsNone(await d._try_recognize(msg(2, "fastwater")))
+        self.assertEqual(calls, [])
+        d._conversation_agent_id = "conversation.home_assistant"
+        self.assertEqual(await d._try_recognize(msg(3, " fastwater ")), "fastwater")
+        self.assertEqual(calls, ["fastwater"])
+
+    async def test_route_policy_matrix(self):
+        for agent in ("legacy-id", "conversation.custom", "conversation.siliconflow_qwen3_8b", ""):
+            self.d._conversation_agent_id = agent
+            self.assertFalse(self.d._fast_allowed())
+        self.d._conversation_agent_id = "conversation.home_assistant"
+        self.assertTrue(self.d._fast_allowed())
 
 
 if __name__ == "__main__":
