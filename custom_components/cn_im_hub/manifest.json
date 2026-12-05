@@ -7,10 +7,17 @@
     "http",
     "intent_script"
   ],
+  "categories": [
+    "messaging_notifications.chat_apps",
+    "ai_voice.voice_assistants"
+  ],
   "codeowners": [
     "@ha-china"
   ],
   "config_flow": true,
+  "connectivity": [
+    "cloud"
+  ],
   "dependencies": [
     "conversation"
   ],
@@ -19,8 +26,9 @@
   "iot_class": "cloud_push",
   "issue_tracker": "https://github.com/ha-china/cn_im_hub/issues",
   "loggers": [
+    "Lark",
     "custom_components.cn_im_hub",
-    "lark_oapi"
+    "dingtalk_stream"
   ],
   "requirements": [
     "lark-oapi>=1.9.0",
