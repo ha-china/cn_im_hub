@@ -93,8 +93,22 @@ async def async_record_camera_clip(
     if resolved_camera is None:
         raise ValueError(f"Camera source not found: {camera_entity}")
 
-    with tempfile.NamedTemporaryFile(prefix="cn_im_hub_camera_", suffix=".mp4", delete=False) as tmp:
+    # camera.record only writes to paths inside Home Assistant's allowlist.
+    # Prefer a configured media directory (allowlisted by default); otherwise
+    # fall back to the system temp directory and allow it explicitly.
+    tmp_dir = next(
+        (str(path) for path in hass.config.media_dirs.values() if Path(path).is_dir()),
+        None,
+    )
+    with tempfile.NamedTemporaryFile(
+        prefix="cn_im_hub_camera_",
+        suffix=".mp4",
+        delete=False,
+        dir=tmp_dir,
+    ) as tmp:
         output_path = Path(tmp.name)
+    if tmp_dir is None:
+        hass.config.allowlist_external_dirs.add(str(output_path.parent))
     compat_path = output_path
 
     try:
@@ -115,7 +129,7 @@ async def async_record_camera_clip(
             timeout=max(30, duration + lookback + 20),
         )
         data = await hass.async_add_executor_job(compat_path.read_bytes)
-        return data, f"{resolved_camera.replace('.', '_')}_{int(time.time())}.mp4"
+        return data, f"{resolved_camera.replace('.', '_')}_d{max(1, int(duration))}_{int(time.time())}.mp4"
     finally:
         output_path.unlink(missing_ok=True)
         if compat_path != output_path:

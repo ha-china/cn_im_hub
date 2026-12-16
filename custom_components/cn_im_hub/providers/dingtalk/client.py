@@ -6,6 +6,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 from typing import Any
 
 import contextlib
@@ -414,7 +415,42 @@ class DingTalkClient:
         if not target:
             raise ValueError("DingTalk target is required")
 
-        msg_param = json.dumps({"videoMediaId": media_id, "videoType": "mp4", "duration": "60000", "picMediaId": ""}, ensure_ascii=False)
+        # 真实录制时长：从 camera.py 写入文件名的 _dN_ 标记解析（N 为秒）
+        duration_sec = None
+        m = re.search(r"_d(\d+)_", filename or "")
+        if m:
+            duration_sec = max(1, int(m.group(1)))
+
+        # 封面：从文件名反查摄像头，抓一帧快照上传为 image 类型 media_id
+        pic_media_id = media_id  # 兜底：抓图失败仍用视频 id，避免空封面 500
+        try:
+            from homeassistant.components.camera import async_get_image
+            cam_entity = None
+            best = 0
+            base_name = (filename or "").replace(".mp4", "")
+            for state in self._hass.states.async_all("camera"):
+                cand = state.entity_id.replace(".", "_")
+                if base_name.startswith(cand) and len(cand) > best:
+                    cam_entity, best = state.entity_id, len(cand)
+            if cam_entity:
+                image = await async_get_image(self._hass, cam_entity)
+                pic_media_id = await self._upload_image(image.content)
+                _LOGGER.debug("DingTalk video cover OK: cam=%s img_media_id=%s", cam_entity, pic_media_id)
+            else:
+                _LOGGER.warning("DingTalk video cover: no camera matched from filename=%s", filename)
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning("DingTalk video cover snapshot failed, fallback to video media id: %s", err)
+            pic_media_id = media_id
+
+        msg_param = json.dumps(
+            {
+                "videoMediaId": media_id,
+                "videoType": "mp4",
+                "duration": str(duration_sec) if duration_sec else "60000",
+                "picMediaId": pic_media_id,
+            },
+            ensure_ascii=False,
+        )
 
         if target_type == "user":
             path = "/v1.0/robot/oToMessages/batchSend"
@@ -770,6 +806,23 @@ async def async_setup_provider(
         mode = target_type if target_type in ("group", "user") else "group"
         await client.send_voice(target, voice_bytes, filename, mode)
 
+    async def _send_media(
+        target: str,
+        media_bytes: bytes,
+        media_type: str,
+        target_type: str,
+        file_name: str | None = None,
+    ) -> None:
+        mode = target_type if target_type in ("group", "user") else "group"
+        if media_type == "video":
+            await client.send_video(target, media_bytes, file_name or "video.mp4", mode)
+        elif media_type == "voice":
+            await client.send_voice(target, media_bytes, file_name or "voice.mp3", mode)
+        elif media_type == "image":
+            await client.send_image(target, media_bytes, mode)
+        else:
+            await client.send_file(target, media_bytes, file_name or "file", mode)
+
     return ProviderRuntime(
         key=PROVIDER_DINGTALK,
         title=PROVIDER_DINGTALK,
@@ -785,6 +838,7 @@ async def async_setup_provider(
         send_video=_send_video,
         send_file=_send_file,
         send_voice=_send_voice,
+        send_media=_send_media,
     )
 
 
