@@ -49,34 +49,42 @@ class WeixinProviderSubentryFlow(ConfigSubentryFlow):
         await self._async_prepare_qr()
         return await self.async_step_auth_wait(None)
 
-    async def async_step_auth_wait(
-        self, user_input: dict[str, Any] | None = None
-    ) -> SubentryFlowResult:
-        placeholders = {
+    def _auth_wait_placeholders(self) -> dict[str, str]:
+        return {
             "qr_markdown": f"![Weixin QR]({self._current.get('wechat_qr_data_url', '')})"
             if self._current.get("wechat_qr_data_url")
             else "",
             "qr_url": str(self._current.get("wechat_qr_url", "")),
         }
+
+    async def async_step_auth_wait(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
         if user_input is None:
             return self.async_show_form(
                 step_id="auth_wait",
                 data_schema=vol.Schema({}),
-                description_placeholders=placeholders,
+                description_placeholders=self._auth_wait_placeholders(),
             )
         try:
             result = await async_wait_weixin_login(
                 self.hass,
                 login=self._current["wechat_login_session"],
                 base_url=str(self._current.get(CONF_WECHAT_BASE_URL, WECHAT_DEFAULT_BASE_URL)),
+                timeout_ms=30_000,
             )
         except Exception as err:
             _LOGGER.warning("Weixin QR login wait failed: %s", err)
+            # 二维码过期或等待超时：重新生成新二维码，避免一直用失效码提交
+            try:
+                await self._async_prepare_qr()
+            except Exception as refresh_err:
+                _LOGGER.warning("Weixin QR refresh failed: %s", refresh_err)
             return self.async_show_form(
                 step_id="auth_wait",
                 data_schema=vol.Schema({}),
                 errors={"base": "auth_not_confirmed"},
-                description_placeholders=placeholders,
+                description_placeholders=self._auth_wait_placeholders(),
             )
 
         if result.already_connected:

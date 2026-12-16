@@ -34,7 +34,7 @@
         },
         "camera_entity": {
           "name": "摄像头实体",
-          "description": "抓取该摄像头当前快照并作为图片发送。当前支持 WeChat、WeCom、Feishu 和 QQ。"
+          "description": "选择摄像头实体。由“媒体类型”决定发送内容：不选媒体类型=单张快照；GIF=动图；Video=视频。钉钉、QQ、微信、企业微信、飞书均支持。"
         },
         "tts_text": {
           "name": "语音文本",
@@ -54,11 +54,11 @@
         },
         "media_type": {
           "name": "媒体类型",
-          "description": "用于 file_path 或 file_url 的可选媒体类型覆盖。"
+          "description": "选择要发送的内容：不指定=摄像头发单张快照（文件按后缀自动判断）；Image=摄像头单张快照；GIF=动图；Voice=语音；Video=视频；File=文件。对摄像头实体和文件都生效。"
         },
         "message_format": {
           "name": "消息格式",
-          "description": "可选的出站文本格式覆盖。当前 QQ 支持 auto、text 和 markdown。"
+          "description": "可选：文字消息格式。仅 QQ 支持自动/纯文本/Markdown。"
         },
         "approval_id": {
           "name": "审批 ID",
@@ -66,15 +66,27 @@
         },
         "record_duration": {
           "name": "录制时长",
-          "description": "当 camera_entity 用于视频或 GIF 采集时，计划录制或采集的秒数。未填写时，GIF 默认 3 秒。"
+          "description": "录制/采集时长（秒）。视频默认 10 秒，GIF 默认 3 秒；发快照时不生效。"
         },
         "lookback": {
           "name": "回看时长",
-          "description": "视频录制开始前额外包含的回看秒数。仅用于视频采集。"
+          "description": "仅视频有效：录制开始前额外回看的秒数（0–30），用于补上动作发生前的画面；GIF/快照忽略。"
         },
         "gif_fps": {
           "name": "GIF 帧率",
-          "description": "从摄像头快照生成动图时的每秒帧数。"
+          "description": "仅 GIF 有效：每秒抓取帧数（1–10），总帧数 = 录制时长 × 帧率。"
+        },
+        "channel": {
+          "name": "推送通道",
+          "description": "选择发送通道：钉钉群/用户、QQ 用户/群、微信用户等。"
+        },
+        "target": {
+          "name": "目标",
+          "description": "目标群 ID 或用户 ID；留空则使用该通道当前选中的目标。"
+        },
+        "message": {
+          "name": "附带文字",
+          "description": "可选：随媒体一起发送的附带文字（支持模板）。"
         }
       }
     }

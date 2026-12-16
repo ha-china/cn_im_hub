@@ -8,21 +8,21 @@ send_message:
       selector:
         select:
           options:
-            - label: Feishu / chat_id
+            - label: 飞书 / 会话 ID
               value: feishu/chat_id
-            - label: WeCom / chatid
+            - label: 企业微信 / 群 ID
               value: wecom/chatid
-            - label: QQ / user
+            - label: QQ / 用户
               value: qq/user
-            - label: QQ / group
+            - label: QQ / 群
               value: qq/group
-            - label: QQ / channel
+            - label: QQ / 频道
               value: qq/channel
-            - label: DingTalk / user
+            - label: 钉钉 / 用户
               value: dingtalk/user
-            - label: DingTalk / group
+            - label: 钉钉 / 群
               value: dingtalk/group
-            - label: WeChat / user_id
+            - label: 微信 / 用户
               value: wechat/user_id
     target:
       required: false
@@ -46,7 +46,7 @@ send_message:
         text:
     camera_entity:
       required: false
-      description: Camera entity to capture and send as an image. Currently supported by WeChat, WeCom, Feishu, QQ, and DingTalk.
+      description: Camera entity to send media from. Combined with media_type, omit media_type for a snapshot, gif for an animated GIF, or video for a recorded clip. Supported by DingTalk, QQ, WeChat, WeCom, and Feishu.
       selector:
         entity:
           filter:
@@ -68,31 +68,31 @@ send_message:
         text:
     media_type:
       required: false
-      description: Optional media type override for file_path or file_url.
+      description: What to send - unset = snapshot for a camera (auto-detect for files); Image = camera snapshot; GIF = animated GIF; Voice = voice; Video = recorded clip; File = file. Applies to camera_entity and file_path/file_url.
       selector:
         select:
           options:
-            - label: Infer automatically
+            - label: 不指定（摄像头=发快照）
               value: ""
-            - label: Image
+            - label: 图片（摄像头=单张快照）
               value: image
-            - label: GIF
+            - label: 动图 GIF
               value: gif
-            - label: Voice
+            - label: 语音
               value: voice
-            - label: Video
+            - label: 视频 Video
               value: video
-            - label: File
+            - label: 文件
               value: file
     message_format:
       required: false
-      description: Optional outbound text format override. Currently QQ supports auto, text, and markdown.
+      description: Optional text message format. Only QQ supports Auto / Plain text / Markdown.
       selector:
         select:
           options:
-            - label: Auto
+            - label: 自动
               value: auto
-            - label: Plain text
+            - label: 纯文本
               value: text
             - label: Markdown
               value: markdown
@@ -103,23 +103,23 @@ send_message:
         text:
     record_duration:
       required: false
-      description: When camera_entity is used for video or GIF capture, planned recording/capture duration in seconds. GIF defaults to 3 seconds when omitted.
+      description: Recording/capture duration in seconds. Defaults to 10s for video and 3s for GIF; ignored for snapshots.
       selector:
         number:
           min: 1
           max: 60
-          unit_of_measurement: seconds
+          unit_of_measurement: 秒
     lookback:
       required: false
-      description: Optional lookback seconds to include before camera video recording starts. Only applies to video capture.
+      description: Video only - extra seconds to look back before recording starts (0-30) so the clip includes what happened before the trigger; ignored for GIF/snapshot.
       selector:
         number:
           min: 0
           max: 30
-          unit_of_measurement: seconds
+          unit_of_measurement: 秒
     gif_fps:
       required: false
-      description: Frames per second when generating an animated GIF from camera snapshots.
+      description: GIF only - frames captured per second (1-10). Total frames = duration x fps.
       selector:
         number:
           min: 1

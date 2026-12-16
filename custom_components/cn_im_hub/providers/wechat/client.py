@@ -367,6 +367,57 @@ class WeixinClient:
             image_bytes=image_bytes,
         )
 
+    async def send_media(
+        self,
+        target: str,
+        media_bytes: bytes,
+        media_kind: str,
+        _: str,
+        file_name: str | None = None,
+    ) -> None:
+        if self._remaining_pause_seconds() > 0:
+            raise RuntimeError(
+                "Weixin session is paused due to stale token; please wait for the pause "
+                "to expire or have the user send a message first"
+            )
+        target = target.strip()
+        if not target:
+            raise ValueError("Weixin target user_id is required")
+        context_token = self._context_tokens.get(target, "")
+        self._check_push_context(target, context_token)
+        if media_kind == "image":
+            await async_send_weixin_image(
+                self._hass,
+                base_url=self._base_url,
+                token=self._token,
+                to_user_id=target,
+                context_token=context_token,
+                image_bytes=media_bytes,
+            )
+            return
+        if media_kind == "video":
+            await async_send_weixin_video(
+                self._hass,
+                base_url=self._base_url,
+                token=self._token,
+                to_user_id=target,
+                context_token=context_token,
+                video_bytes=media_bytes,
+            )
+            return
+        if media_kind in ("file", "voice"):
+            await async_send_weixin_file(
+                self._hass,
+                base_url=self._base_url,
+                token=self._token,
+                to_user_id=target,
+                context_token=context_token,
+                file_bytes=media_bytes,
+                file_name=file_name or "file",
+            )
+            return
+        raise ValueError(f"Unsupported Weixin media kind: {media_kind}")
+
     async def _resolve_media_source(
         self, source: str, *, default_name: str
     ) -> tuple[bytes, str]:
@@ -1237,6 +1288,15 @@ async def async_setup_provider(
     async def _send_image(target: str, image_bytes: bytes, target_type: str) -> None:
         await client.send_image(target, image_bytes, target_type)
 
+    async def _send_media(
+        target: str,
+        media_bytes: bytes,
+        media_kind: str,
+        target_type: str,
+        file_name: str | None = None,
+    ) -> None:
+        await client.send_media(target, media_bytes, media_kind, target_type, file_name)
+
     return ProviderRuntime(
         key=PROVIDER_WECHAT,
         title=PROVIDER_WECHAT,
@@ -1249,6 +1309,7 @@ async def async_setup_provider(
         selected_target=tracker.selected_target,
         select_target=tracker.async_select_target,
         send_image=_send_image,
+        send_media=_send_media,
     )
 
 
