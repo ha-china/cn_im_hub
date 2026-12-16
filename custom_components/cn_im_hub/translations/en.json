@@ -34,7 +34,7 @@
         },
         "camera_entity": {
           "name": "Camera Entity",
-          "description": "Capture a snapshot from this camera and send it as an image. Supported by WeChat, WeCom, Feishu, and QQ channels."
+          "description": "Camera entity to send media from. Combined with Media Type: omit Media Type for a snapshot; GIF for an animated GIF; Video for a recorded clip. Supported by DingTalk, QQ, WeChat, WeCom, and Feishu."
         },
         "tts_text": {
           "name": "TTS Text",
@@ -54,11 +54,11 @@
         },
         "media_type": {
           "name": "Media Type",
-          "description": "Optional media type override for file_path or file_url."
+          "description": "What to send: unset = snapshot for a camera (auto-detect for files); Image = camera snapshot; GIF = animated GIF; Voice = voice message; Video = recorded clip; File = file. Applies to both camera_entity and file_path/file_url."
         },
         "message_format": {
           "name": "Message Format",
-          "description": "Optional outbound text format override. Currently QQ supports auto, text, and markdown."
+          "description": "Optional text message format. Only QQ supports Auto / Plain text / Markdown."
         },
         "approval_id": {
           "name": "Approval ID",
@@ -66,15 +66,27 @@
         },
         "record_duration": {
           "name": "Record Duration",
-          "description": "When camera_entity is used for video or GIF capture, planned recording or capture duration in seconds. GIF defaults to 3 seconds when omitted."
+          "description": "Recording/capture duration in seconds. Defaults to 10s for video and 3s for GIF; ignored for snapshots."
         },
         "lookback": {
           "name": "Lookback",
-          "description": "Optional lookback seconds to include before camera video recording starts. Only applies to video capture."
+          "description": "Video only: extra seconds to look back before recording starts (0–30) so the clip includes what happened before the trigger; ignored for GIF/snapshot."
         },
         "gif_fps": {
           "name": "GIF FPS",
-          "description": "Frames per second when generating an animated GIF from camera snapshots."
+          "description": "GIF only: frames captured per second (1–10). Total frames = duration × fps."
+        },
+        "channel": {
+          "name": "Channel",
+          "description": "Select the outbound channel: DingTalk group/user, QQ user/group, WeChat user, etc."
+        },
+        "target": {
+          "name": "Target",
+          "description": "Target group or user ID. Leave empty to use the currently selected target of that channel."
+        },
+        "message": {
+          "name": "Message",
+          "description": "Optional text caption sent together with the media (supports templates)."
         }
       }
     }
