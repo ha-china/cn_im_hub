@@ -7,7 +7,7 @@ Feishu
 - URL: https://open.feishu.cn/
 - npm: https://www.npmjs.com/package/@larksuiteoapi/feishu-openclaw-plugin
 - npm latest: 2026.3.8
-- Last checked: 2026-11-25
+- Last checked: 2026-12-16
 - Notes: npm package unchanged since 2026.3.8; its onboarding CLI still asks
   for manual appId/appSecret. The platform "one-click app creation" (扫码一键
   创建飞书智能体应用) is exposed via the official Python SDK lark-oapi >= 1.5.5:
@@ -45,7 +45,14 @@ WeCom
   GET https://work.weixin.qq.com/ai/qc/query_result?scode=... (CLI polls 3s,
     5min TTL) -> {data:{status:"success", bot_info:{botid, secret}}}.
   Adopted in providers/wecom/auth.py + flow.py (poll once per submit).
-- Last checked: 2026-11-25
+- 2026-12-16 check: 2026.12.14 (published 2026-12-14) is skills-only:
+  wecomcli-doc rewritten (adds flowchart/mind-map/local-Word support with new
+  doc-process/flowchart-process/mind-process references + flowchart_svg2mermaid.py;
+  doc-contents-append/overwrite removed), wecomcli-smartsheet gains
+  smart-sheet-file-download.md. dist/ (aibot WebSocket protocol:
+  state-manager/http/message-sender/media-*/webhook/chat-queue) is
+  byte-identical to 2026.10.30. Nothing to adopt for our Python integration.
+- Last checked: 2026-12-16
 
 QQ
 - Source: Hello Claw / OpenClaw QQ bot flow
@@ -56,7 +63,7 @@ QQ
   q.qq.com; src/onboarding.ts prompts for AppID + ClientSecret). The
   q.qq.com/qqbot/openclaw/login.html page is a web-only quick-register SPA
   with no device API, so no scan-to-bind integration is possible yet.
-- Last checked: 2026-11-25
+- Last checked: 2026-12-16
 
 DingTalk
 - Source: DingTalk OpenClaw access docs
@@ -89,7 +96,7 @@ DingTalk
   Scan with the DingTalk app; SUCCESS returns the same client_id/secret the
   manual path stores. Adopted in providers/dingtalk/auth.py + flow.py
   (poll once per submit).
-- Last checked: 2026-11-25
+- Last checked: 2026-12-16
 
 WeChat
 - Source package: @tencent-weixin/openclaw-weixin
@@ -126,7 +133,7 @@ WeChat
     weixin110.qq.com botrealnameverifycgi -> query_auth_result; ticket
     passed to get_bot_qrcode). Default path (own bot, no ticket, no
     business data) matches our current implementation.
-- Last checked: 2026-11-25
+- Last checked: 2026-12-16
 
 XiaoYi
 - Source package: @ynhcj/xiaoyi
@@ -138,4 +145,4 @@ XiaoYi
   - https://developer.huawei.com/consumer/cn/doc/service/openclaw-0000002518410344
 - Notes: AK/SK authentication only (Huawei developer console); no QR/device
   onboarding in the 2.5.7 package.
-- Last checked: 2026-11-25
+- Last checked: 2026-12-16
