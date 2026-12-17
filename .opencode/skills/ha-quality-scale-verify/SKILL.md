@@ -77,9 +77,13 @@ dependency is a build-environment gap to fix, not a rule violation.
   through error recovery to its correct terminal result (`CREATE_ENTRY`,
   `ABORT` with the right reason, duplicate/second-entry rejection). Options
   and subentry flows count.
-- **brands (bronze)** — hassfest does not check the actual assets; verify
-  icon/logo in the home-assistant/brands repo (or the repo's own brand
-  folder), else mark unverified.
+- **brands (bronze)** — brand images must exist in the integration's own
+  `brand/` folder (the current mechanism, what custom integrations use;
+  this repo ships `custom_components/cn_im_hub/brand/` with icon/logo,
+  dark and @2x variants) **or** in the home-assistant/brands repo (legacy
+  central mechanism for core-bundled integrations). Verify the local
+  folder; submitting to the central brands repo is NOT required for
+  custom integrations.
 - **Everything else** — verify by reading the code against the rule doc.
 
 Rules are cumulative and enforced at or above their own tier (e.g.

@@ -74,6 +74,9 @@ asset** (the Release workflow builds it from `custom_components/cn_im_hub/`).
 
 `archived`, `brands`, `description`, `hacsjson`, `images`, `information`,
 `integration_categories`, `integration_connectivity`, `issues`, `topics`.
+The `brands` check passes with a `brand/` folder inside the integration
+(custom integrations do NOT need to submit to the home-assistant/brands
+central repo — that is the legacy mechanism for core-bundled integrations).
 
 ## Marketplace install-time checks (hard failures)
 
