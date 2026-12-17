@@ -1,0 +1,38 @@
+name: Close stale issues
+
+# Close issues whose reporter never came back: someone left the last
+# comment asking for details and the reporter stayed silent for two
+# months, or an issue never saw any engagement at all. See
+# .github/scripts/close_stale_issues.py. Exempt: "pinned"/"keep-open"
+# labels and bot-opened issues. Scheduled runs act for real; manual runs
+# default to dry-run so clicking "Run workflow" is safe.
+
+on:
+  schedule:
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run (only print what would be closed)"
+        type: boolean
+        default: true
+
+permissions:
+  issues: write
+
+concurrency:
+  group: issue-autoclose
+  cancel-in-progress: true
+
+jobs:
+  autoclose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: "actions/checkout@v7"
+
+      - name: Close issues after two months of reporter silence
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ inputs.dry_run || false }}
+        run: |
+          python3 .github/scripts/close_stale_issues.py
