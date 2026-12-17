@@ -20,7 +20,7 @@ Core-monorepo mechanics were replaced with this repo's layout.
   - `media/` — camera recording/GIF helpers
   - `models.py` — `ProviderRuntime` and `CAPABILITY_REGISTRY`
 - **Tests**: `tests/` — plain `unittest` without HA dependencies
-  (`python -m unittest discover -s tests -p "test_wechat*.py"`)
+  (`python -m unittest discover -s tests -p "test_*.py"`)
 
 ## General guidelines
 

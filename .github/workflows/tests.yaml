@@ -1,15 +1,15 @@
-name: WeChat dispatch regression
+name: Unit tests
 on:
   push:
     paths:
       - 'custom_components/cn_im_hub/**'
-      - 'tests/test_wechat*.py'
-      - '.github/workflows/wechat-dispatch.yaml'
+      - 'tests/**'
+      - '.github/workflows/tests.yaml'
   pull_request:
     paths:
       - 'custom_components/cn_im_hub/**'
-      - 'tests/test_wechat*.py'
-      - '.github/workflows/wechat-dispatch.yaml'
+      - 'tests/**'
+      - '.github/workflows/tests.yaml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -25,5 +25,5 @@ jobs:
           python-version: '3.13'
       - name: Compile integration
         run: python -m compileall -q custom_components/cn_im_hub
-      - name: Run dispatch regression
-        run: python -m unittest discover -s tests -p 'test_wechat*.py' -v
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -p 'test_*.py' -v

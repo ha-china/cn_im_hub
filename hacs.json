@@ -2,5 +2,6 @@
   "name": "即时通信合集",
   "content_in_root": false,
   "zip_release": true,
-  "filename": "cn_im_hub.zip"
+  "filename": "cn_im_hub.zip",
+  "homeassistant": "2025.3.0"
 }

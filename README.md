@@ -42,6 +42,7 @@ Aggregate common Chinese IM platforms into one Home Assistant integration.
 - 飞书自动卡片回复：当回复内容较长或包含列表/标题等结构时，自动以卡片形式发送  
   Feishu auto-card reply: responses are automatically sent as interactive cards when they are long or contain structured content (lists, headings, etc.).
 
+<!-- ha-marketplace:exclude-start -->
 ## 安装 / Installation
 
 1. 将本仓库部署到 HA 的 `custom_components/cn_im_hub`。  
@@ -56,6 +57,7 @@ Aggregate common Chinese IM platforms into one Home Assistant integration.
    Then add provider subentries. Backend setup steps are documented in [`CONFIG.zh-CN.md`](CONFIG.zh-CN.md).
 
 [![Open your Home Assistant instance and open this repository in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=ha-china&repository=cn_im_hub&category=integration)
+<!-- ha-marketplace:exclude-end -->
 
 ## HA 服务 / HA Service
 

@@ -38,8 +38,8 @@ description: cn_im_hub 仓库的工程约定与操作流程 — 架构地图、�
 
 ## 测试与验证
 
-- `python -m unittest discover -s tests -p "test_wechat*.py"` — 37 项，
-  无 HA 依赖（CI 的 regression/wechat-dispatch workflow 跑同样命令）
+- `python -m unittest discover -s tests -p "test_*.py"` — 51 项，
+  无 HA 依赖（CI 的 tests workflow 跑同样命令）
 - `python -m compileall custom_components`
 - 外部贡献 PR 不能自动跑 CI 时：查仓库 Settings → Actions →
   Fork pull request workflows 审批策略（文件层面无解）
@@ -66,7 +66,7 @@ description: cn_im_hub 仓库的工程约定与操作流程 — 架构地图、�
 |---|---|---|
 | hassfest.yaml | HA 官方校验 | push/PR/每日定时 |
 | validate.yaml | HACS 校验（hacs/action） | push/PR/手动 |
-| wechat-dispatch.yaml | 微信回归（compileall + unittest） | push/PR（限路径） |
+| tests.yaml | 单元回归（compileall + unittest，全量 test_*.py） | push/PR（限路径） |
 | requirements-check.yml | PyPI 依赖检查 | 每周一 cron |
 | release-on-version-change.yml | 发版（tag + zip 资产） | manifest 变更 |
 | issue-autoclose.yml | 报告者失联 2 个月自动关 issue | 每日 cron（手动默认 dry-run） |
